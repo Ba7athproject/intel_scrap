@@ -1,0 +1,40 @@
+[global]
+default_wait_until = "load"
+concurrency = 2
+
+[[sources]]
+id = "mosaiquefm"
+name = "Mosaique FM"
+base_url = "https://www.mosaiquefm.net"
+language = "ar"
+enabled = true
+
+  [[sources.sections]]
+  id = "actu_principale"
+  name = "Actualites (Home)"
+  path = "/ar/actualites"
+  enabled = true
+
+  [[sources.sections]]
+  id = "national_p1"
+  name = "National Page 1"
+  path = "/ar/actualites/%D8%AA%D9%88%D9%86%D8%B3-%D9%88%D8%B7%D9%86%D9%8A%D8%A9/1"
+  enabled = true
+
+  [[sources.sections]]
+  id = "national_p2"
+  name = "National Page 2"
+  path = "/ar/actualites/%D8%AA%D9%88%D9%86%D8%B3-%D9%88%D8%B7%D9%86%D9%8A%D8%A9/1/2"
+  enabled = true
+
+  [[sources.sections]]
+  id = "economie"
+  name = "Economie"
+  path = "/ar/actualites/%D8%A3%D8%AE%D8%A8%D8%A7%D8%B1-%D9%85%D8%A7%D9%84-%D8%A3%D8%B9%D9%85%D8%A7%D9%84-%D8%A7%D9%82%D8%AA%D8%B5%D8%A7%D8%AF-%D8%AA%D9%88%D9%86%D8%B3/5"
+  enabled = true
+
+  [[sources.sections]]
+  id = "regions"
+  name = "Regions"
+  path = "/ar/actualites/%D8%A3%D8%AE%D8%A8%D8%A7%D8%B1-%D8%AA%D9%88%D9%86%D8%B3-%D8%AC%D9%87%D8%A7%D8%AA/2"
+  enabled = true

@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=67.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scrap-headless"
+version = "0.1.0"
+description = "Scraper headless pour médias tunisiens"
+requires-python = ">=3.10"
+
+dependencies = [
+  "typer>=0.12.0",
+  "requests>=2.31.0",
+  "selectolax>=0.3.17",
+  "lxml>=5.0.0",
+  "python-dotenv>=1.0.0",
+  "SQLAlchemy>=2.0.0",
+  "psycopg[binary]>=3.1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "ipython",
+  "pytest",
+  "black",
+  "ruff",
+]
+
+[tool.setuptools]
+packages = ["scraper", "config"]
