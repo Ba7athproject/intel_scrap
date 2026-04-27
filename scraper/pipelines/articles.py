@@ -19,7 +19,7 @@ from scraper.storage.repo import (
 )
 from scraper.storage.db import SessionLocal
 from scraper.storage.models import RawPage
-from api.routes.pipelines import emit_log  # Pont vers le Dashboard Nova
+# from api.routes.pipelines import emit_log  # Supprimé car circulaire au niveau module
 from scraper.parsers.tn_media.mosaique import extract_links_mosaique_json
 from scraper.parsers.generic import extract_links_generic
 
@@ -59,10 +59,10 @@ async def crawl_sections():
     Fetch les pages de section (rubriques) et les stocke dans raw_pages.
     Converti en async pour le monitoring en temps réel.
     """
+    from api.routes.pipelines import emit_log
     init_db()
     fetcher = ObscuraFetcher()
     sources = iter_enabled_sources()
-
     for src in sources:
         section_targets = build_section_urls(src)
         for target in section_targets:
@@ -98,23 +98,23 @@ def list_section_pages() -> List[RawPage]:
 
 def looks_like_article_url(source_base: str, url: str) -> bool:
     """
-    Filtre sémantique et technique pour séparer les vrais articles 
+    Filtre sémantique et technique pour séparer les vrais articles
     des pages de navigation (le 'bruit').
     """
     parsed = urlparse(url)
     path = parsed.path.lower()
-    
+
     # 1. Vérification du domaine d'origine
     if parsed.netloc and parsed.netloc != urlparse(source_base).netloc:
         return False
-        
+
     # 2. Liste noire étendue (Le bruit de Mosaïque FM est tenace)
     garbage_patterns = [
-        "/equipe/", "/album/", "/video/", "/membre/", 
+        "/equipe/", "/album/", "/video/", "/membre/",
         "/podcasts/", "/videos/", "/rubrique/", "/emission/",
         "/page/", "/direct/", "/flash-infos"
     ]
-    
+
     # --- CORRECTION DE LA FAILLE ---
     # On rejette STRICTEMENT ET IMMÉDIATEMENT si un motif de la liste noire est présent.
     # Plus d'exception : si c'est une /video/, on bloque, même s'il y a un ID.
@@ -127,10 +127,10 @@ def looks_like_article_url(source_base: str, url: str) -> bool:
         # La Regex cherche un bloc de 6 à 8 chiffres entouré de slashes
         # C'est l'identifiant unique de l'article dans leur CMS.
         has_article_id = bool(re.search(r'/\d{6,8}/', path))
-        
+
         # Sécurité supplémentaire : on refuse les URLs qui finissent par un petit chiffre (pagination)
         is_pagination = bool(re.search(r'/\d{1,3}$', path))
-        
+
         return has_article_id and not is_pagination
 
     # 4. Fallback générique pour les autres sources (TAP, Business News)
@@ -142,6 +142,7 @@ async def discover_articles_from_sections():
     """
     Analyse le HTML des rubriques pour alimenter la file d'attente.
     """
+    from api.routes.pipelines import emit_log
     init_db()
     fetcher = ObscuraFetcher()
     sources = {s["id"]: s for s in iter_enabled_sources()}
@@ -151,11 +152,11 @@ async def discover_articles_from_sections():
 
     for page in sections_pages:
         source = sources.get(page.source_id)
-        if not source: 
+        if not source:
             continue
-            
+
         base_url = source["base_url"]
-        
+
         # --- SÉLECTION DU PARSEUR (Spécifique vs Générique) ---
         if "mosaiquefm" in page.source_id:
             # On utilise ton nouveau parseur JSON Next.js
@@ -163,33 +164,33 @@ async def discover_articles_from_sections():
         else:
             # Fallback pour les autres médias tunisiens
             links = extract_links_generic(page.html, base_url)
-        
+
         count = 0
         for link in links:
             url = link["url"]
-            
+
             # --- FILTRES BA7ATH ---
             # On garde tes filtres de sécurité pour éviter les doublons et le bruit
             if not looks_like_article_url(base_url, url):
                 continue
-            
+
             if fetcher._is_blacklisted(url):
                 continue
             # ----------------------
-                
+
             art = save_article_raw(
                 source_id=page.source_id,
                 section_id=page.section_id,
                 url=url,
                 title=link["text"] if link["text"] else None,
             )
-            if art: 
+            if art:
                 count += 1
-        
+
         msg = f"[OK] Découverts : {count} candidats sur {page.url}"
         print(msg)
         await emit_log(msg)
-        
+
     await emit_log("[FIN] Phase de découverte terminée.")
 
 # --- LOGIQUE ASYNCHRONE POUR CRAWL MASSIF ---
@@ -199,6 +200,7 @@ async def _fetch_and_save_task(art, semaphore: asyncio.Semaphore, fetcher: Obscu
     Tâche unitaire optimisée : Stratégie "Sniper" (domcontentloaded).
     On n'attend plus le chargement des médias lourds, on capture le texte instantanément.
     """
+    from api.routes.pipelines import emit_log
     async with semaphore:
         if fetcher._is_blacklisted(art.url):
             return False
@@ -208,9 +210,9 @@ async def _fetch_and_save_task(art, semaphore: asyncio.Semaphore, fetcher: Obscu
             await asyncio.sleep(delay)
 
             await emit_log(f"[QUEUE] Extraction : {art.url[:50]}...")
-            
+
             loop = asyncio.get_event_loop()
-            
+
             # --- PIVOT TACTIQUE BA7ATH ---
             # On utilise une fonction encapsulée pour appeler fetch_html avec l'option rapide
             def quick_fetch():
@@ -219,9 +221,9 @@ async def _fetch_and_save_task(art, semaphore: asyncio.Semaphore, fetcher: Obscu
             # Le timeout est réduit : si le texte n'est pas là en 45s, c'est mort.
             html_content = await asyncio.wait_for(
                 loop.run_in_executor(None, quick_fetch),
-                timeout=45.0 
+                timeout=45.0
             )
-            
+
             if html_content:
                 save_article_page(
                     article_id=art.id,
@@ -230,8 +232,8 @@ async def _fetch_and_save_task(art, semaphore: asyncio.Semaphore, fetcher: Obscu
                     html=html_content,
                     status=200,
                 )
-                mark_article_fetched(art.id) 
-                
+                mark_article_fetched(art.id)
+
                 # Récupération d'un bout d'URL pour faire un beau titre dans le log
                 short_title = art.url.split('/')[-1][:30]
                 await emit_log(f"[SUCCÈS] Archivé : {short_title}...")
@@ -249,19 +251,20 @@ async def _fetch_and_save_task(art, semaphore: asyncio.Semaphore, fetcher: Obscu
             await emit_log(f"[ERREUR] Incident sur l'ID source {art.source_id}")
             return False
 
-            
+
 async def crawl_articles_massively(limit: int = 100):
     """
     Orchestrateur principal de masse.
     Répartit la charge entre les workers Obscura de manière sécurisée.
     """
+    from api.routes.pipelines import emit_log
     init_db()
     fetcher = ObscuraFetcher()
     semaphore = asyncio.Semaphore(MAX_CONCURRENCY)
 
     all_pending = get_unfetched_articles(limit=limit)
     articles = [art for art in all_pending if not fetcher._is_blacklisted(art.url)]
-    
+
     skipped = len(all_pending) - len(articles)
     if skipped > 0:
         await emit_log(f"[INFO] {skipped} articles ignorés (Filtre préventif).")
@@ -271,10 +274,10 @@ async def crawl_articles_massively(limit: int = 100):
         return
 
     await emit_log(f"[RUN] Lancement de la moissonneuse : {len(articles)} cibles.")
-    
+
     tasks = [_fetch_and_save_task(art, semaphore, fetcher) for art in articles]
     await asyncio.gather(*tasks)
-    
+
     await emit_log(f"[FIN] Moissonnage terminé.")
 
 

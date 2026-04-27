@@ -7,7 +7,7 @@ from bs4 import BeautifulSoup
 from sqlalchemy import inspect
 from scraper.storage.db import SessionLocal
 from scraper.storage.models import ArticlePage, ArticleClean
-from api.routes.pipelines import emit_log 
+# from api.routes.pipelines import emit_log # Supprimé car circulaire au niveau module
 
 # --- RÉGLAGE ÉDITORIAL BA7ATH ---
 # Dictionnaire bilingue pour le scoring de pertinence investigative
@@ -70,6 +70,7 @@ async def distill_all_pages(limit: int = 50):
     """
     Unité de distillation : transforme le HTML brut en données structurées Ba7ath.
     """
+    from api.routes.pipelines import emit_log
     session = SessionLocal()
     try:
         # 1. Vérification de la présence du marqueur de traitement

@@ -1,15 +1,15 @@
 import React, { useState, useEffect } from 'react'
 import DashboardMap from './components/DashboardMap'
 import { PipelineCard } from './components/dashboard/PipelineCard'
-import { LogsConsole } from './components/terminal/LogsConsole' // Nouveau
-import { useLogStream } from './hooks/useLogStream' // Nouveau
+import { LogsConsole } from './components/terminal/LogsConsole'
+import { useLogStream } from './hooks/useLogStream'
 import { useBa7athStore } from './store/useBa7athStore'
-import { Activity, Database, Search, FileText, RefreshCw } from 'lucide-react'
+import { Activity, Database, Search, FileText, RefreshCw, Globe } from 'lucide-react'
 import api from './api/client'
 
 function App() {
     // Activation du flux de données SSE (Real-time logs)
-    useLogStream() //
+    useLogStream()
 
     const [geoData, setGeoData] = useState(null)
     const { fetchStats, stats, lastUpdate } = useBa7athStore()
@@ -75,6 +75,15 @@ function App() {
                             Unités de traitement
                         </h2>
 
+                        {/* --- ÉTAPE 1 : SOURCE --- */}
+                        <PipelineCard
+                            title="Media Source"
+                            description="Identifier les rubriques actives"
+                            taskName="crawl-media"
+                            icon={Globe}
+                        />
+
+                        {/* --- ÉTAPE 2 : DISCOVERY --- */}
                         <PipelineCard
                             title="Discovery"
                             description="Scanner les rubriques de presse"
@@ -82,6 +91,7 @@ function App() {
                             icon={Search}
                         />
 
+                        {/* --- ÉTAPE 3 : CRAWLER --- */}
                         <PipelineCard
                             title="Crawler"
                             description="Extraction massive"
@@ -89,6 +99,7 @@ function App() {
                             icon={Database}
                         />
 
+                        {/* --- ÉTAPE 4 : DISTILLER --- */}
                         <PipelineCard
                             title="Distiller"
                             description="Scoring sémantique & IA"
@@ -102,7 +113,7 @@ function App() {
                         <h2 className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-3">
                             Flux de données temps réel
                         </h2>
-                        <LogsConsole /> {/* */}
+                        <LogsConsole />
                     </div>
                 </div>
 
