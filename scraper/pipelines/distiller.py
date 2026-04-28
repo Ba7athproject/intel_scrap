@@ -1,14 +1,16 @@
 # scraper/pipelines/distiller.py
+import os
 import re
 import json
 import logging
-import random  # Ajouté pour la dispersion géographique (Jitter)
+import random  # Pour la dispersion géographique (Jitter)
 from bs4 import BeautifulSoup
 from sqlalchemy import inspect
 from scraper.storage.db import SessionLocal
 from scraper.storage.models import ArticlePage, ArticleClean
 
-# --- RÉGLAGE ÉDITORIAL BA7ATH ---
+# --- RÉGLAGE ÉDITORIAL (SCORE DE PURIFICATION) ---
+# Sert uniquement à filtrer le "bruit" avant l'analyse OSINT
 KEYWORDS_SCORE = {
     "corruption": 6, "blanchiment": 6, "malversation": 6, "offshore": 6,
     "فساد": 6, "تبييض": 6, "اختلاس": 6, "رشاوي": 6, "نصب": 6, "تحيل": 6, "استيلاء": 6,
@@ -39,11 +41,23 @@ TUNISIAN_CITIES = {
 MIN_SCORE_REQUIRED = 2 
 MIN_CHAR_COUNT = 250 
 
+def load_filter_config():
+    """Charge la configuration dynamique des filtres OSINT."""
+    config_path = os.path.join(os.getcwd(), "config", "filter_config.json")
+    if os.path.exists(config_path):
+        try:
+            with open(config_path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception as e:
+            logging.error(f"Erreur de lecture de {config_path}: {e}")
+    return {}
+
 def extract_osint_metadata(text, title):
     """
-    Analyseur OSINT Ba7ath : Extrait les lieux avec dispersion spatiale et identifie les risques.
+    Analyseur OSINT Ba7ath : Extrait les lieux avec dispersion spatiale 
+    et identifie les risques de manière DYNAMIQUE via le fichier JSON.
     """
-    full_text = f"{title} {text}"
+    full_text = f"{title} {text}".lower()
     found_locations = []
     found_alerts = []
 
@@ -63,16 +77,19 @@ def extract_osint_metadata(text, title):
                 "priority": priority
             })
 
-    # 2. Classification des alertes
-    if any(word in full_text for word in ["فساد", "تحيل", "corruption", "malversation"]):
-        found_alerts.append("Corruption")
-    if any(word in full_text for word in ["المجمع الكيميائي", "GCT", "فسفاط", "pollution"]):
-        found_alerts.append("GCT")
-    if any(word in full_text for word in ["اقتصاد", "finance", "الميزان", "Economy"]):
-        found_alerts.append("Economy")
+    # 2. Classification des alertes (Logique Dynamique)
+    config = load_filter_config()
+    for tag, settings in config.items():
+        if tag == "Default":
+            continue # On ignore le tag par défaut pour la détection
+            
+        keywords = settings.get("keywords", [])
+        # Si un des mots-clés configurés est trouvé dans le texte
+        if any(word.lower() in full_text for word in keywords):
+            found_alerts.append(tag)
 
+    # 3. Fallback en cas d'absence de localisation
     if not found_locations:
-        # Fallback sur une localisation nationale avec dispersion si aucun lieu précis n'est trouvé
         jitter_lat = random.uniform(-0.05, 0.05)
         jitter_lon = random.uniform(-0.05, 0.05)
         found_locations.append({
@@ -119,8 +136,10 @@ async def distill_all_pages(limit: int = 50):
             query = query.filter(ArticlePage.distilled == False)
         
         pages = query.order_by(ArticlePage.id.asc()).limit(limit).all()
+        
+        # CORRECTION : Envoi du signal [STOP] pour débloquer l'interface React
         if not pages:
-            await emit_log("[DISTILL] Aucun article en attente.")
+            await emit_log("[STOP] Aucun article en attente de distillation.")
             return
 
         await emit_log(f"[START] Distillation de {len(pages)} pages...")
@@ -140,7 +159,7 @@ async def distill_all_pages(limit: int = 50):
                 main = soup.find('div', class_=re.compile(r'content|article|desc'))
                 text_clean = main.get_text(separator=' ', strip=True) if main else soup.get_text(separator=' ', strip=True)
 
-            # 2. Scoring
+            # 2. Scoring (Filtrage initial)
             score = 0
             if text_clean:
                 text_lower = text_clean.lower()
@@ -149,7 +168,7 @@ async def distill_all_pages(limit: int = 50):
 
             # 3. Enrichissement OSINT & Sauvegarde
             if score >= MIN_SCORE_REQUIRED and len(text_clean) >= MIN_CHAR_COUNT:
-                # ANALYSE OSINT (Génère désormais des coordonnées dispersées)
+                # ANALYSE OSINT (Génère désormais des coordonnées dispersées et scanne les keywords dynamiques)
                 osint_meta = extract_osint_metadata(text_clean, title)
 
                 new_article = ArticleClean(
@@ -176,6 +195,7 @@ async def distill_all_pages(limit: int = 50):
     except Exception as e:
         session.rollback()
         logging.error(f"Erreur critique distill : {e}")
-        await emit_log(f"🚨 ERREUR : {str(e)[:100]}")
+        # CORRECTION : Ajout du mot clé 'ERREUR CRITIQUE' écouté par Zustand
+        await emit_log(f"🚨 ERREUR CRITIQUE : {str(e)[:100]}")
     finally:
         session.close()

@@ -1,52 +1,63 @@
-// src/App.jsx
 import React, { useState, useEffect, useCallback } from 'react'
 import DashboardMap from './components/features/map/DashboardMap'
 import { PipelineCard } from './components/dashboard/PipelineCard'
 import { LogsConsole } from './components/terminal/LogsConsole'
+import { FilterSettingsModal } from './components/dashboard/FilterSettingsModal' // Nouvel import
 import { useLogStream } from './hooks/useLogStream'
 import { useBa7athStore } from './store/useBa7athStore'
-import { Activity, Database, Search, FileText, RefreshCw, Globe, Map } from 'lucide-react'
+import { Activity, Database, Search, FileText, RefreshCw, Globe, Settings } from 'lucide-react'
 import api from './api/client'
 
 function App() {
     useLogStream()
 
     const [geoData, setGeoData] = useState(null)
-    const { fetchStats, stats, lastUpdate } = useBa7athStore()
+    const [isSettingsOpen, setIsSettingsOpen] = useState(false) // État du modal
 
-    // --- FONCTION DE CHARGEMENT DE LA CARTE (AVEC DIAGNOSTIC) ---
+    const {
+        fetchStats,
+        stats,
+        lastUpdate,
+        fetchFilterConfig,
+        filterConfig,
+        updateFilterConfig
+    } = useBa7athStore()
+
+    // --- FONCTION DE CHARGEMENT DE LA CARTE ---
     const fetchMapData = useCallback(async () => {
         try {
             console.log("🔄 Ba7ath Engine : Requête de la nouvelle carte envoyée...");
-            // On ajoute un timestamp (?t=...) pour forcer le navigateur 
-            // à ignorer le cache et lire le nouveau fichier sur le disque
             const res = await api.get(`/map-data?t=${Date.now()}`)
-
-            // DIAGNOSTIC CRUCIAL : On affiche le nombre de points réellement envoyés par l'API
             console.log(`✅ Ba7ath Engine : Données reçues du serveur -> ${res.data?.features?.length || 0} points`);
-
             setGeoData(res.data)
         } catch (err) {
             console.error("❌ Erreur GeoJSON API:", err)
         }
     }, [])
 
+    // --- GESTION DE LA CONFIGURATION DES FILTRES ---
+    const handleSaveConfig = async (newConfig) => {
+        await updateFilterConfig(newConfig)
+        setIsSettingsOpen(false)
+    }
+
     useEffect(() => {
-        // Chargement initial
+        // Chargements initiaux
         fetchMapData()
         fetchStats()
+        fetchFilterConfig() // Récupère la config JSON au démarrage
 
-        // ÉCOUTEUR DE SIGNAL : On rafraîchit la carte quand le Store le demande
+        // ÉCOUTEUR DE SIGNAL : Refresh de la carte
         window.addEventListener('ba7ath-map-refresh', fetchMapData)
 
-        // Rafraîchissement auto des compteurs
+        // Rafraîchissement auto des compteurs (30s)
         const interval = setInterval(fetchStats, 30000)
 
         return () => {
             clearInterval(interval)
             window.removeEventListener('ba7ath-map-refresh', fetchMapData)
         }
-    }, [fetchStats, fetchMapData])
+    }, [fetchStats, fetchMapData, fetchFilterConfig])
 
     if (!geoData) return (
         <div className="h-screen w-screen flex flex-col gap-4 items-center justify-center bg-zinc-950 text-zinc-500">
@@ -59,6 +70,16 @@ function App() {
 
     return (
         <div className="flex h-screen w-full bg-zinc-950 text-zinc-100 overflow-hidden font-sans">
+
+            {/* --- MODAL DE CONFIGURATION --- */}
+            {isSettingsOpen && (
+                <FilterSettingsModal
+                    config={filterConfig}
+                    onSave={handleSaveConfig}
+                    onClose={() => setIsSettingsOpen(false)}
+                />
+            )}
+
             <aside className="w-96 border-r border-zinc-800 bg-zinc-900/50 flex flex-col shadow-xl z-10">
                 <div className="p-6 border-b border-zinc-800 bg-zinc-950/20">
                     <div className="flex items-center justify-between mb-1">
@@ -66,14 +87,26 @@ function App() {
                             <Activity className="text-emerald-500" size={22} />
                             <h1 className="text-lg font-bold tracking-tighter uppercase">ba7ath Engine</h1>
                         </div>
-                        {/* BOUTON DE DIAGNOSTIC MANUEL */}
-                        <button
-                            onClick={fetchMapData}
-                            className="p-1.5 bg-zinc-800 hover:bg-emerald-500 text-zinc-400 hover:text-zinc-950 rounded-md transition-all border border-zinc-700 hover:border-emerald-500 flex items-center gap-2"
-                            title="Forcer la récupération API"
-                        >
-                            <RefreshCw size={13} />
-                        </button>
+
+                        <div className="flex items-center gap-2">
+                            {/* BOUTON DE CONFIGURATION DES FILTRES */}
+                            <button
+                                onClick={() => setIsSettingsOpen(true)}
+                                className="p-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-500 hover:text-emerald-500 rounded-md transition-all border border-zinc-800"
+                                title="Gérer les filtres"
+                            >
+                                <Settings size={13} />
+                            </button>
+
+                            {/* BOUTON DE DIAGNOSTIC MANUEL */}
+                            <button
+                                onClick={fetchMapData}
+                                className="p-1.5 bg-zinc-800 hover:bg-emerald-500 text-zinc-400 hover:text-zinc-950 rounded-md transition-all border border-zinc-700 hover:border-emerald-500"
+                                title="Forcer la récupération API"
+                            >
+                                <RefreshCw size={13} />
+                            </button>
+                        </div>
                     </div>
                     <p className="text-[10px] text-zinc-500 font-mono tracking-widest uppercase text-right mt-2">
                         OSINT & Asset Recovery Unit
@@ -121,8 +154,8 @@ function App() {
             </aside>
 
             <main className="flex-1 relative bg-zinc-900">
-                {/* On passe geoData qui sera mis à jour dès qu'un signal est reçu */}
-                <DashboardMap data={geoData} />
+                {/* On passe geoData et la config des filtres à la carte */}
+                <DashboardMap data={geoData} config={filterConfig} />
 
                 <div className="absolute top-4 right-4 z-[500] pointer-events-none">
                     <div className="bg-zinc-950/80 backdrop-blur-md border border-zinc-800 p-2 px-4 rounded-full shadow-2xl">
@@ -136,4 +169,4 @@ function App() {
     )
 }
 
-export default App
+export default App;

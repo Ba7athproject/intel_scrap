@@ -10,6 +10,7 @@ export const useBa7athStore = create((set, get) => ({
         clean_articles: 0,
     },
     logs: [],
+    filterConfig: {}, // Stockage de la configuration dynamique des tags
     isProcessing: false,
     activeTask: null,
     lastUpdate: null,
@@ -80,6 +81,34 @@ export const useBa7athStore = create((set, get) => ({
             })
         } catch (error) {
             console.error("Erreur stats ba7ath:", error)
+        }
+    },
+
+    /**
+     * GESTION DES FILTRES : Récupère la config JSON du serveur
+     */
+    fetchFilterConfig: async () => {
+        try {
+            const response = await api.get('/config/filters')
+            set({ filterConfig: response.data })
+        } catch (error) {
+            console.error("Erreur chargement config filtres:", error)
+        }
+    },
+
+    /**
+     * GESTION DES FILTRES : Sauvegarde la config et rafraîchit l'UI
+     */
+    updateFilterConfig: async (newConfig) => {
+        try {
+            await api.post('/config/filters', newConfig)
+            set({ filterConfig: newConfig })
+
+            // On force un rafraîchissement global pour appliquer les nouvelles couleurs/labels
+            window.dispatchEvent(new CustomEvent('ba7ath-map-refresh'))
+            console.log("✅ Configuration des filtres synchronisée.")
+        } catch (error) {
+            console.error("Erreur sauvegarde config filtres:", error)
         }
     },
 

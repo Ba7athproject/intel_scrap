@@ -1,0 +1,58 @@
+{
+    "طاقة": {
+        "color": "blue",
+        "label_ar": "ملفات الطاقة",
+        "keywords": [
+            "طاقة",
+            "غاز",
+            "لزمة",
+            "انتقال طاقي",
+            "طاقة شمسية"
+        ]
+    },
+    "Corruption": {
+        "color": "rose",
+        "icon": "AlertTriangle",
+        "label_ar": "تنبيه فساد",
+        "keywords": [
+            "فساد",
+            "رشوة",
+            "اختلاس",
+            "corruption",
+            "malversation",
+            "تحيل",
+            "استيلاء"
+        ]
+    },
+    "GCT": {
+        "color": "amber",
+        "icon": "Factory",
+        "label_ar": "متابعة المجمع الكيميائي",
+        "keywords": [
+            "المجمع الكيميائي",
+            "GCT",
+            "فسفاط",
+            "pollution",
+            "قابس",
+            "المظيلة"
+        ]
+    },
+    "Economy": {
+        "color": "emerald",
+        "icon": "TrendingUp",
+        "label_ar": "مؤشرات اقتصادية",
+        "keywords": [
+            "اقتصاد",
+            "finance",
+            "الميزان",
+            "البنك المركزي",
+            "قرض"
+        ]
+    },
+    "Default": {
+        "color": "zinc",
+        "icon": "Tag",
+        "label_ar": "إشارة عامة",
+        "keywords": []
+    }
+}
