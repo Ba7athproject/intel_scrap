@@ -2,153 +2,180 @@
 import re
 import json
 import logging
-import asyncio
+import random  # Ajouté pour la dispersion géographique (Jitter)
 from bs4 import BeautifulSoup
 from sqlalchemy import inspect
 from scraper.storage.db import SessionLocal
 from scraper.storage.models import ArticlePage, ArticleClean
-# from api.routes.pipelines import emit_log # Supprimé car circulaire au niveau module
 
 # --- RÉGLAGE ÉDITORIAL BA7ATH ---
-# Dictionnaire bilingue pour le scoring de pertinence investigative
 KEYWORDS_SCORE = {
-    # Alerte Rouge (Corruption & Malversations)
     "corruption": 6, "blanchiment": 6, "malversation": 6, "offshore": 6,
     "فساد": 6, "تبييض": 6, "اختلاس": 6, "رشاوي": 6, "نصب": 6, "تحيل": 6, "استيلاء": 6,
-    
-    # Justice & Police (Poids lourd)
     "enquête": 3, "tribunal": 3, "confiscation": 3, "douane": 3, "arrestation": 3,
     "تحقيق": 3, "محكمة": 3, "ديوانة": 3, "مصادرة": 3, "إيقاف": 3, "سجن": 3, "قضاء": 3,
     "جنايات": 3, "جرائم": 3, "نيابة": 3, "إيداع": 3, "حجز": 3, "مداهمة": 3,
-    
-    # Contexte Institutionnel (Points de complément)
     "ministère": 1, "banque": 1, "audit": 1, "rapport": 1, "gouvernement": 1,
     "وزارة": 1, "وزير": 1, "بنك": 1, "تقرير": 1, "حكومة": 1, "اقتصاد": 1, "أموال": 1
+}
+
+# Base de données géographique simplifiée pour la Tunisie
+TUNISIAN_CITIES = {
+    "تونس": {"lat": 36.8065, "lon": 10.1815},
+    "القصرين": {"lat": 35.1678, "lon": 8.8349},
+    "قفصة": {"lat": 34.4250, "lon": 8.7842},
+    "صفاقس": {"lat": 34.7400, "lon": 10.7600},
+    "سوسة": {"lat": 35.8256, "lon": 10.6369},
+    "قابس": {"lat": 33.8814, "lon": 10.0983},
+    "بنزرت": {"lat": 37.2744, "lon": 9.8739},
+    "مدنين": {"lat": 33.3542, "lon": 10.4917},
+    "القيروان": {"lat": 35.6781, "lon": 10.0963},
+    "جندوبة": {"lat": 36.5011, "lon": 8.7802},
+    "نابل": {"lat": 36.4561, "lon": 10.7376},
+    "باجة": {"lat": 36.7256, "lon": 9.1817},
+    "جرجيس": {"lat": 33.5019, "lon": 11.1155}
 }
 
 MIN_SCORE_REQUIRED = 2 
 MIN_CHAR_COUNT = 250 
 
+def extract_osint_metadata(text, title):
+    """
+    Analyseur OSINT Ba7ath : Extrait les lieux avec dispersion spatiale et identifie les risques.
+    """
+    full_text = f"{title} {text}"
+    found_locations = []
+    found_alerts = []
+
+    # 1. Extraction des lieux avec Micro-Dispersion (Jitter)
+    for city, coords in TUNISIAN_CITIES.items():
+        if city in title or city in text:
+            priority = 2 if city in title else 1
+            
+            # Création d'un rayon de dispersion (évite l'empilement parfait des marqueurs)
+            jitter_lat = random.uniform(-0.02, 0.02)
+            jitter_lon = random.uniform(-0.02, 0.02)
+            
+            found_locations.append({
+                "city": city, 
+                "lat": coords["lat"] + jitter_lat, 
+                "lon": coords["lon"] + jitter_lon, 
+                "priority": priority
+            })
+
+    # 2. Classification des alertes
+    if any(word in full_text for word in ["فساد", "تحيل", "corruption", "malversation"]):
+        found_alerts.append("Corruption")
+    if any(word in full_text for word in ["المجمع الكيميائي", "GCT", "فسفاط", "pollution"]):
+        found_alerts.append("GCT")
+    if any(word in full_text for word in ["اقتصاد", "finance", "الميزان", "Economy"]):
+        found_alerts.append("Economy")
+
+    if not found_locations:
+        # Fallback sur une localisation nationale avec dispersion si aucun lieu précis n'est trouvé
+        jitter_lat = random.uniform(-0.05, 0.05)
+        jitter_lon = random.uniform(-0.05, 0.05)
+        found_locations.append({
+            "city": "Tunisie (Général)", 
+            "lat": 36.8065 + jitter_lat, 
+            "lon": 10.1815 + jitter_lon, 
+            "priority": 0
+        })
+
+    return {
+        "locations": found_locations,
+        "alerts": found_alerts,
+        "extracted_at": True
+    }
+
 def extract_from_nextjs(soup):
-    """
-    Exploration récursive du bloc JSON __NEXT_DATA__ pour trouver le contenu.
-    Méthode privilégiée pour Mosaique FM (Architecture Next.js).
-    """
+    """Extraction Next.js pour Mosaïque FM."""
     script_tag = soup.find('script', id='__NEXT_DATA__')
     if not script_tag: return None, None
-        
     try:
         data = json.loads(script_tag.string)
         props = data.get('props', {}).get('pageProps', {})
         pagedata = props.get('pagedata', {})
-        
-        # Mosaïque FM change la clé selon le type de page (item, items, ou article)
         item = pagedata.get('item') or pagedata.get('article')
-        if not item and pagedata.get('items'):
-            item = pagedata.get('items')[0]
-
+        if not item and pagedata.get('items'): item = pagedata.get('items')[0]
         if not item: return None, None
-            
         title = item.get('title', '').strip()
-        # Fusion des champs de texte pour une analyse complète
-        content_parts = [
-            item.get('intro', ''),
-            item.get('body', ''),
-            item.get('description', '')
-        ]
+        content_parts = [item.get('intro', ''), item.get('body', ''), item.get('description', '')]
         raw_content = " ".join(filter(None, content_parts))
-        
-        # Nettoyage profond du HTML incrusté dans le JSON (balises <p>, <strong>, etc.)
         text_clean = BeautifulSoup(raw_content, "html.parser").get_text(separator=' ', strip=True)
-        
         return title, text_clean
     except Exception as e:
         logging.error(f"Erreur d'extraction JSON : {e}")
         return None, None
 
 async def distill_all_pages(limit: int = 50): 
-    """
-    Unité de distillation : transforme le HTML brut en données structurées Ba7ath.
-    """
+    """Pipeline de distillation Ba7ath : Purification + Enrichissement OSINT."""
     from api.routes.pipelines import emit_log
     session = SessionLocal()
     try:
-        # 1. Vérification de la présence du marqueur de traitement
         has_distilled_col = 'distilled' in inspect(ArticlePage).columns
-        
-        # Sélection des pages non encore distillées
         query = session.query(ArticlePage)
         if has_distilled_col:
             query = query.filter(ArticlePage.distilled == False)
         
         pages = query.order_by(ArticlePage.id.asc()).limit(limit).all()
-        
         if not pages:
-            await emit_log("[DISTILL] Aucun article en attente dans la file.")
+            await emit_log("[DISTILL] Aucun article en attente.")
             return
 
         await emit_log(f"[START] Distillation de {len(pages)} pages...")
-        
-        # Pré-chargement des URLs pour éviter les doublons dans ArticleClean
         existing_urls = {u[0] for u in session.query(ArticleClean.url).all()}
         count_added = 0
         
         for page in pages:
-            # Marquage immédiat : évite de reboucler sur un échec au prochain tour
-            if has_distilled_col:
-                page.distilled = True
-                
-            if page.url in existing_urls:
-                continue
+            if has_distilled_col: page.distilled = True
+            if page.url in existing_urls: continue
 
-            # --- PHASE D'EXTRACTION ---
+            # 1. Purification
             soup = BeautifulSoup(page.html, "html.parser")
             title, text_clean = extract_from_nextjs(soup)
 
-            # Fallback si l'architecture JSON Next.js n'a rien renvoyé
             if not text_clean or len(text_clean) < 150:
                 title = soup.title.string.replace("| Mosaique FM", "").strip() if soup.title else "Sans titre"
-                # Recherche des sélecteurs classiques de secours
                 main = soup.find('div', class_=re.compile(r'content|article|desc'))
                 text_clean = main.get_text(separator=' ', strip=True) if main else soup.get_text(separator=' ', strip=True)
 
-            # --- PHASE DE SCORING ---
+            # 2. Scoring
             score = 0
             if text_clean:
                 text_lower = text_clean.lower()
                 for word, weight in KEYWORDS_SCORE.items():
-                    if word.lower() in text_lower:
-                        score += weight
+                    if word.lower() in text_lower: score += weight
 
-            char_len = len(text_clean) if text_clean else 0
+            # 3. Enrichissement OSINT & Sauvegarde
+            if score >= MIN_SCORE_REQUIRED and len(text_clean) >= MIN_CHAR_COUNT:
+                # ANALYSE OSINT (Génère désormais des coordonnées dispersées)
+                osint_meta = extract_osint_metadata(text_clean, title)
 
-            # --- PHASE DE VALIDATION ET SAUVEGARDE ---
-            if score >= MIN_SCORE_REQUIRED and char_len >= MIN_CHAR_COUNT:
-                # CORRECTION : article_page_id et body_text pour correspondre au modèle ArticleClean
                 new_article = ArticleClean(
                     article_page_id=page.id,
                     source_id=page.source_id,
                     url=page.url,
-                    title=title[:512] if title else "Article sans titre",
+                    title=title[:512],
                     body_text=text_clean, 
-                    score=score
+                    score=score,
+                    osint_meta=osint_meta
                 )
                 session.add(new_article)
                 existing_urls.add(page.url)
                 count_added += 1
                 await emit_log(f"✅ PURIFIÉ | {score} pts | {title[:40]}...")
             else:
-                await emit_log(f"❌ REJETÉ | Score {score} ({char_len} chars) | {page.url.split('/')[-1][:30]}...")
+                await emit_log(f"❌ REJETÉ | Score {score} | {page.url.split('/')[-1][:30]}...")
 
-            # Commit par lots pour optimiser SQLite et libérer les verrous régulièrement
             if count_added % 10 == 0: session.commit()
 
         session.commit()
-        await emit_log(f"[FIN] +{count_added} purifiés. Le stock 'Brut' a été digéré.")
+        await emit_log(f"[FIN] +{count_added} purifiés et localisés.")
         
     except Exception as e:
         session.rollback()
-        logging.error(f"Erreur critique dans le pipeline distill : {e}")
+        logging.error(f"Erreur critique distill : {e}")
         await emit_log(f"🚨 ERREUR : {str(e)[:100]}")
     finally:
         session.close()

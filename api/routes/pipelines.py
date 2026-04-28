@@ -3,6 +3,7 @@ import asyncio
 import logging
 from fastapi import APIRouter, Request, BackgroundTasks
 from sse_starlette.sse import EventSourceResponse
+from scraper.exporters.geojson import export_articles_to_geojson
 
 # --- IMPORTS DES MOTEURS BA7ATH ---
 # On centralise les imports depuis tes pipelines éprouvés
@@ -81,18 +82,30 @@ async def task_crawl_articles():
         await emit_log("___PIPELINE_END___")
 
 async def task_distill():
+    """
+    Tâche de purification et de mise à jour cartographique.
+    C'est ici que l'OSINT devient visuel.
+    """
     try:
         await emit_log("[START] Lancement de la distillation (Scoring & IA)...")
+        
+        # 1. On purifie les données (Scoring sémantique)
         await distill_all_pages(limit=100)
-        # On s'assure d'envoyer [FIN] pour que le store libère le bouton
-        await emit_log("[FIN] Purification terminée.")
+        
+        # 2. On met à jour le fichier GeoJSON pour la carte
+        await emit_log("[GEO] Génération de la nouvelle couche cartographique...")
+        count = export_articles_to_geojson()
+        
+        # 3. Signal de succès total
+        await emit_log(f"[FIN] Purification terminée. {count} points mis à jour sur la carte.")
+        
     except Exception as e:
-        await emit_log(f"[ERREUR CRITIQUE] Distillation : {str(e)}")
+        await emit_log(f"[ERREUR CRITIQUE] Distillation/Export : {str(e)}")
     finally:
+        # Signal technique pour le déverrouillage final de l'UI
         await emit_log("___PIPELINE_END___")
 
 # --- ENDPOINTS DE COMMANDE ---
-# Vérifie que dans ton App.jsx, les taskName correspondent bien à ces routes
 
 @router.post("/run/crawl-media")
 async def run_crawl_media(bt: BackgroundTasks):
@@ -106,13 +119,13 @@ async def run_discover(bt: BackgroundTasks):
 
 @router.post("/run/crawl-articles")
 async def run_crawl_articles(bt: BackgroundTasks):
-    """Route pour l'unité 'Crawler' - Appellée via /api/pipelines/run/crawl-articles"""
+    """Route pour l'unité 'Crawler' - Appelée via /api/pipelines/run/crawl-articles"""
     bt.add_task(task_crawl_articles)
     return {"status": "started", "pipeline": "crawl-articles"}
 
 @router.post("/run/distill")
 async def run_distill(bt: BackgroundTasks):
-    """Route pour l'unité 'Distiller' - Appellée via /api/pipelines/run/distill"""
+    """Route pour l'unité 'Distiller' - Appelée via /api/pipelines/run/distill"""
     bt.add_task(task_distill)
     return {"status": "started", "pipeline": "distill"}
     
