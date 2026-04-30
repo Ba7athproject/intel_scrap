@@ -89,7 +89,7 @@ def export_articles_to_geojson(output_path: str = "ba7ath_map.geojson"):
     try:
         with open(output_path, "w", encoding="utf-8") as f:
             json.dump(geojson, f, ensure_ascii=False, indent=2)
-        print(f"🌍 [OK] {points_count} points OSINT exportés (Mapping: OK | Jittering: OK)")
+        print(f"[GEO-OK] {points_count} points OSINT exportés (Mapping: OK | Jittering: OK)")
     except IOError as e:
         print(f"🚨 Erreur lors de l'écriture du GeoJSON : {e}")
         

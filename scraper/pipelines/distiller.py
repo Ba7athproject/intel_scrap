@@ -183,11 +183,12 @@ async def distill_all_pages(limit: int = 50):
                 session.add(new_article)
                 existing_urls.add(page.url)
                 count_added += 1
-                await safe_log(f"✅ PURIFIÉ | {score} pts | {title[:40]}...")
+                await safe_log(f"[OK] PURIFIE | {score} pts | {title[:40]}...")
             else:
-                await safe_log(f"❌ REJETÉ | Score {score} | {page.url.split('/')[-1][:30]}...")
+                await safe_log(f"[REJETE] Score {score} | {page.url.split('/')[-1][:30]}...")
 
             if count_added % 10 == 0: session.commit()
+
 
         session.commit()
         await safe_log(f"[FIN] +{count_added} purifiés et localisés.")
