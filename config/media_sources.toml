@@ -97,3 +97,33 @@ date_selector = "time[datetime], .entry-date"
   name = "Économie"
   path = "/categories/articles/economy/"
   enabled = true
+
+# ══════════════════════════════════════════════════════════
+#  Inkyfada (Français/Arabe - Investigation & Data)
+# ══════════════════════════════════════════════════════════
+
+
+  [[sources]]
+id = "inkyfada_fr"
+name = "Inkyfada (FR)"
+base_url = "https://inkyfada.com"
+language = "fr"
+enabled = true
+# On cible strictement la balise <main> pour éviter les liens du footer ou du menu
+link_selector = "main a[href], .main-content a[href], .main-body a[href]"
+
+[[sources.sections]]
+id = "enquetes"
+path = "/fr/genre/enquete/"
+enabled = true
+
+[[sources.sections]]
+id = "archives"
+path = "/fr/archive/"
+enabled = true
+
+# On peut désactiver cette section si on ne veut pas récupérer les enquêtes traduites
+[[sources.sections]]
+id = "most_readed"
+path = "/fr/most-readed/"
+enabled = false

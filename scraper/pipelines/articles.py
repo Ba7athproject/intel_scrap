@@ -126,6 +126,12 @@ def list_section_pages() -> List[RawPage]:
     with SessionLocal() as session:
         return session.query(RawPage).all()
 
+import re
+import logging
+from urllib.parse import urlparse
+
+logger = logging.getLogger(__name__)
+
 def looks_like_article_url(source_base: str, url: str) -> bool:
     """
     Filtre OSINT Ba7ath : Cible les véritables enquêtes et bloque le bruit.
@@ -149,29 +155,38 @@ def looks_like_article_url(source_base: str, url: str) -> bool:
             "/equipe/", "/album/", "/membre/", "/podcasts/", 
             "/videos/", "/emission/", "/page/", "/author/",
             "/category/", "/categories/", "/tag/", "/rubrique/", 
-            "wp-json", "xmlrpc"
+            "wp-json", "xmlrpc",
+            # --- Ajouts Spécifiques Inkyfada (Exclusion du bruit documentaire) ---
+            "/themes/", "/webdocs/", "/podcast-themes/", 
+            "/publications-medias-partenaires/", "most-readed", "/archive/"
         ]
 
         if any(pattern in url_lower for pattern in garbage_patterns):
             return False
 
-        # --- 2. Spécifique Mosaïque ---
+        # --- 2. Spécifique Inkyfada ---
+        # Inkyfada utilise un préfixe de langue obligatoire (/fr/, /ar/, /en/) suivi de la date
+        if "inkyfada.com" in source_base:
+            if bool(re.search(r'/(fr|ar|en)/\d{4}/\d{2}/\d{2}/', url_lower)):
+                return True
+
+        # --- 3. Spécifique Mosaïque ---
         if "mosaiquefm.net" in source_base:
             has_article_id = bool(re.search(r'/\d{6,8}/', url_lower))
             is_pagination = bool(re.search(r'/\d{1,3}$', url_lower))
             return has_article_id and not is_pagination
 
-        # --- 3. Signature Universelle Moderne (Nawaat & Business News récent) ---
+        # --- 4. Signature Universelle Moderne (Nawaat & Business News récent) ---
         # La quasi-totalité de leurs vrais articles contiennent la date dans l'URL.
         # Ex: /2026/04/24/superstition-peche-et-pollution/
         if bool(re.search(r'/\d{4}/\d{2}/\d{2}/', url_lower)):
             return True
 
-        # --- 4. Signature Business News (Archives / Ancien format) ---
+        # --- 5. Signature Business News (Archives / Ancien format) ---
         if "businessnews.com.tn" in source_base and bool(re.search(r',\d+,\d+', url_lower)):
             return True
 
-        # --- 5. Filet de sécurité OSINT (Pour les exceptions) ---
+        # --- 6. Filet de sécurité OSINT (Pour les exceptions) ---
         # S'il n'y a pas de date, mais que le dernier segment de l'URL est très long
         # (4 tirets ou plus), c'est statistiquement le titre d'un article.
         path_segments = [s for s in parsed_url.path.split('/') if s]
@@ -187,7 +202,7 @@ def looks_like_article_url(source_base: str, url: str) -> bool:
         # Gestion d'erreurs : on log l'incident sans faire crasher l'aspiration
         logger.error(f"Ba7ath Filter Error sur {url} : {e}")
         return False
-    
+            
 async def discover_articles_from_sections():
     """
     Analyse le HTML des rubriques pour alimenter la file d'attente.
