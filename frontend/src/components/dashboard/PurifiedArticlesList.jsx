@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, Filter, ExternalLink, Database, AlertCircle } from 'lucide-react';
+import { Search, Filter, ExternalLink, Database, AlertCircle, Download } from 'lucide-react';
 
 export default function PurifiedArticlesList() {
     const [articles, setArticles] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    // --- NOUVEAUX ÉTATS POUR LES FILTRES ---
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedSource, setSelectedSource] = useState("all");
 
@@ -27,29 +26,68 @@ export default function PurifiedArticlesList() {
             });
     }, []);
 
-    // --- LOGIQUE DE FILTRAGE (Moteur de recherche & Catégories) ---
-    // 1. Extraire la liste unique des médias pour le menu déroulant
     const uniqueSources = useMemo(() => {
         const sources = articles.map(art => art.source);
-        return [...new Set(sources)].filter(Boolean); // Retire les valeurs nulles
+        return [...new Set(sources)].filter(Boolean);
     }, [articles]);
 
-    // 2. Filtrer les articles affichés en temps réel
     const filteredArticles = useMemo(() => {
         return articles.filter(art => {
-            // Recherche par mot-clé (dans le titre ou l'URL)
             const matchesSearch =
                 (art.title && art.title.toLowerCase().includes(searchQuery.toLowerCase())) ||
                 (art.url && art.url.toLowerCase().includes(searchQuery.toLowerCase()));
-
-            // Filtrage par source
             const matchesSource = selectedSource === "all" || art.source === selectedSource;
-
             return matchesSearch && matchesSource;
         });
     }, [articles, searchQuery, selectedSource]);
 
-    // --- RENDUS DE CHARGEMENT ET ERREUR ---
+    // --- MOTEUR D'EXPORTATION OSINT ---
+
+    const generateFileName = (extension) => {
+        const date = new Date().toISOString().split('T')[0];
+        const sourcePrefix = selectedSource === 'all' ? 'global' : selectedSource;
+        return `ba7ath_osint_${sourcePrefix}_${date}.${extension}`;
+    };
+
+    const exportToCSV = () => {
+        if (filteredArticles.length === 0) return;
+
+        const headers = ['Score', 'Date', 'Media', 'Titre', 'URL'];
+        const csvContent = [
+            headers.join(','),
+            ...filteredArticles.map(art => {
+                // Nettoyage rigoureux pour éviter de casser le CSV avec des virgules ou guillemets dans les titres
+                const safeTitle = `"${(art.title || '').replace(/"/g, '""')}"`;
+                return `${art.score},${art.date},${art.source},${safeTitle},${art.url}`;
+            })
+        ].join('\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', generateFileName('csv'));
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
+
+    const exportToJSON = () => {
+        if (filteredArticles.length === 0) return;
+
+        const dataStr = JSON.stringify(filteredArticles, null, 2);
+        const blob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', generateFileName('json'));
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
+
+    // --- RENDUS ---
+
     if (loading) {
         return (
             <div className="flex flex-col items-center justify-center h-full min-h-[400px] border border-zinc-800 rounded-lg bg-zinc-900/50">
@@ -72,8 +110,8 @@ export default function PurifiedArticlesList() {
         <div className="bg-zinc-900 border border-zinc-800 shadow-2xl rounded-lg w-full h-full flex flex-col overflow-hidden">
 
             {/* HEADER & CONTROLES */}
-            <div className="p-4 border-b border-zinc-800 bg-zinc-950/50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <h2 className="text-lg font-bold text-zinc-100 flex items-center gap-2 tracking-tight">
+            <div className="p-4 border-b border-zinc-800 bg-zinc-950/50 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
+                <h2 className="text-lg font-bold text-zinc-100 flex items-center gap-2 tracking-tight whitespace-nowrap">
                     <Database className="text-emerald-500" size={18} />
                     Base OSINT
                     <span className="text-zinc-500 font-normal text-sm ml-2">
@@ -81,9 +119,10 @@ export default function PurifiedArticlesList() {
                     </span>
                 </h2>
 
-                <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+                <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto xl:justify-end">
+
                     {/* BARRE DE RECHERCHE */}
-                    <div className="relative w-full sm:w-64">
+                    <div className="relative flex-1 min-w-[200px] max-w-[300px]">
                         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                             <Search size={14} className="text-zinc-500" />
                         </div>
@@ -92,26 +131,47 @@ export default function PurifiedArticlesList() {
                             placeholder="Rechercher un dossier..."
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full pl-9 pr-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-md text-sm text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all"
+                            className="w-full pl-9 pr-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-md text-sm text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-emerald-500 transition-all"
                         />
                     </div>
 
-                    {/* SÉLECTEUR DE MÉDIA (CATÉGORIES) */}
-                    <div className="relative w-full sm:w-48">
+                    {/* SÉLECTEUR DE MÉDIA */}
+                    <div className="relative w-40">
                         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                             <Filter size={14} className="text-zinc-500" />
                         </div>
                         <select
                             value={selectedSource}
                             onChange={(e) => setSelectedSource(e.target.value)}
-                            className="w-full pl-9 pr-8 py-1.5 bg-zinc-950 border border-zinc-800 rounded-md text-sm text-zinc-200 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 appearance-none capitalize transition-all"
+                            className="w-full pl-9 pr-8 py-1.5 bg-zinc-950 border border-zinc-800 rounded-md text-sm text-zinc-200 focus:outline-none focus:border-emerald-500 appearance-none capitalize transition-all"
                         >
-                            <option value="all">Toutes les sources</option>
+                            <option value="all">Toutes sources</option>
                             {uniqueSources.map(source => (
                                 <option key={source} value={source}>{source}</option>
                             ))}
                         </select>
                     </div>
+
+                    {/* BOUTONS D'EXPORTATION */}
+                    <div className="flex items-center gap-2 border-l border-zinc-800 pl-3 ml-1">
+                        <button
+                            onClick={exportToCSV}
+                            disabled={filteredArticles.length === 0}
+                            className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed text-zinc-300 rounded-md text-xs font-bold uppercase tracking-wider transition-colors"
+                            title="Exporter pour Excel / Datawrapper"
+                        >
+                            <Download size={14} /> CSV
+                        </button>
+                        <button
+                            onClick={exportToJSON}
+                            disabled={filteredArticles.length === 0}
+                            className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed text-zinc-300 rounded-md text-xs font-bold uppercase tracking-wider transition-colors"
+                            title="Exporter pour développement / APIs"
+                        >
+                            <Download size={14} /> JSON
+                        </button>
+                    </div>
+
                 </div>
             </div>
 
