@@ -2,17 +2,20 @@ import React, { useState, useEffect, useCallback } from 'react'
 import DashboardMap from './components/features/map/DashboardMap'
 import { PipelineCard } from './components/dashboard/PipelineCard'
 import { LogsConsole } from './components/terminal/LogsConsole'
-import { FilterSettingsModal } from './components/dashboard/FilterSettingsModal' // Nouvel import
+import { FilterSettingsModal } from './components/dashboard/FilterSettingsModal'
+import PurifiedArticlesList from './components/dashboard/PurifiedArticlesList' // Nouvel import
 import { useLogStream } from './hooks/useLogStream'
 import { useBa7athStore } from './store/useBa7athStore'
-import { Activity, Database, Search, FileText, RefreshCw, Globe, Settings } from 'lucide-react'
+import { Activity, Database, Search, FileText, RefreshCw, Globe, Settings, Map as MapIcon } from 'lucide-react'
 import api from './api/client'
 
 function App() {
     useLogStream()
 
     const [geoData, setGeoData] = useState(null)
-    const [isSettingsOpen, setIsSettingsOpen] = useState(false) // État du modal
+    const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+    // --- NOUVEAU : État pour gérer la vue active (carte ou base de données) ---
+    const [viewMode, setViewMode] = useState('map') // 'map' | 'database'
 
     const {
         fetchStats,
@@ -45,7 +48,7 @@ function App() {
         // Chargements initiaux
         fetchMapData()
         fetchStats()
-        fetchFilterConfig() // Récupère la config JSON au démarrage
+        fetchFilterConfig()
 
         // ÉCOUTEUR DE SIGNAL : Refresh de la carte
         window.addEventListener('ba7ath-map-refresh', fetchMapData)
@@ -153,17 +156,43 @@ function App() {
                 </div>
             </aside>
 
-            <main className="flex-1 relative bg-zinc-900">
-                {/* On passe geoData et la config des filtres à la carte */}
-                <DashboardMap data={geoData} config={filterConfig} />
+            <main className="flex-1 relative bg-zinc-900 flex flex-col">
 
-                <div className="absolute top-4 right-4 z-[500] pointer-events-none">
-                    <div className="bg-zinc-950/80 backdrop-blur-md border border-zinc-800 p-2 px-4 rounded-full shadow-2xl">
-                        <p className="text-[10px] font-mono text-zinc-400">
-                            COORD_SYNC: <span className="text-zinc-100 tracking-tighter">NORTH_AFRICA_TN</span>
-                        </p>
+                {/* --- NAVIGATION FLOTTANTE (Map vs Data) --- */}
+                <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[500]">
+                    <div className="flex bg-zinc-950/80 backdrop-blur-md border border-zinc-800 rounded-lg p-1 shadow-2xl">
+                        <button
+                            onClick={() => setViewMode('map')}
+                            className={`px-4 py-1.5 rounded-md text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-colors ${viewMode === 'map' ? 'bg-zinc-800 text-emerald-500' : 'text-zinc-500 hover:text-zinc-300'}`}
+                        >
+                            <MapIcon size={14} /> Carte Spatiale
+                        </button>
+                        <button
+                            onClick={() => setViewMode('database')}
+                            className={`px-4 py-1.5 rounded-md text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-colors ${viewMode === 'database' ? 'bg-zinc-800 text-emerald-500' : 'text-zinc-500 hover:text-zinc-300'}`}
+                        >
+                            <Database size={14} /> Base OSINT
+                        </button>
                     </div>
                 </div>
+
+                {/* --- AFFICHAGE CONDITIONNEL --- */}
+                {viewMode === 'map' ? (
+                    <>
+                        <DashboardMap data={geoData} config={filterConfig} />
+                        <div className="absolute top-4 right-4 z-[400] pointer-events-none">
+                            <div className="bg-zinc-950/80 backdrop-blur-md border border-zinc-800 p-2 px-4 rounded-full shadow-2xl">
+                                <p className="text-[10px] font-mono text-zinc-400">
+                                    COORD_SYNC: <span className="text-zinc-100 tracking-tighter">NORTH_AFRICA_TN</span>
+                                </p>
+                            </div>
+                        </div>
+                    </>
+                ) : (
+                    <div className="flex-1 overflow-hidden p-6 pt-20 bg-zinc-900">
+                        <PurifiedArticlesList />
+                    </div>
+                )}
             </main>
         </div>
     )

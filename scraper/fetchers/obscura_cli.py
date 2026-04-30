@@ -3,6 +3,8 @@ import subprocess
 import json
 import os
 import logging
+import requests
+import re
 from typing import Literal, Optional, Dict, Any, List
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlparse
@@ -41,12 +43,15 @@ class ObscuraFetcher:
 
     def fetch_html(self, url: str, wait_until: WaitUntil = "networkidle0") -> str:
         """
-        MODE SIMPLE : Extraction rapide via le binaire Obscura.
+        MODE HYBRIDE : Tente Obscura CLI, et bascule sur Requests si le body est vide.
+        Indispensable pour Nawaat/BusinessNews qui bloquent le headless mais acceptent le statique.
         """
         if self._is_blacklisted(url):
             logging.warning(f"[SKIP] Domaine en liste noire : {url}")
             return ""
 
+        # 1. Tentative via Obscura CLI (Binaire)
+        html = ""
         cmd = [
             self.binary, "fetch", url,
             "--dump", "html",
@@ -56,13 +61,38 @@ class ObscuraFetcher:
         try:
             proc = subprocess.run(
                 cmd, capture_output=True, text=True,
-                encoding="utf-8", errors="replace", check=True,
+                encoding="utf-8", errors="replace", timeout=60
             )
-            return proc.stdout
-        except subprocess.CalledProcessError as e:
-            msg = f"Obscura CLI Error ({url}): {e.stderr}"
-            logging.error(msg)
-            return ""
+            html = proc.stdout
+        except Exception as e:
+            logging.error(f"Obscura CLI Error ({url}): {e}")
+
+        # 2. VERIFICATION DU CONTENU (Detection de "Body Vide")
+        # Si le body est quasi vide (ex: <form></form>), c'est un echec de rendu ou un blocage.
+        is_empty_body = False
+        if html:
+            body_match = re.search(r'<body[^>]*>(.*?)</body>', html, re.DOTALL | re.IGNORECASE)
+            if body_match:
+                body_content = body_match.group(1).strip()
+                if len(body_content) < 200: # Seuil arbitraire pour un body "réel"
+                    is_empty_body = True
+            else:
+                is_empty_body = True
+
+        # 3. FALLBACK SUR REQUESTS (Statique)
+        if not html or is_empty_body:
+            logging.info(f"[FALLBACK] Tentative statique via Requests pour {url}")
+            headers = {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+            }
+            try:
+                resp = requests.get(url, headers=headers, timeout=15)
+                if resp.status_code == 200:
+                    return resp.text
+            except Exception as e:
+                logging.error(f"Fallback Requests failed for {url}: {e}")
+        
+        return html
 
     def fetch_dynamic(self, url: str) -> Dict[str, Any]:
         """

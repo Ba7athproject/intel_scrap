@@ -10,7 +10,7 @@ const url = process.argv[2];
         const page = await browser.newPage();
 
         // استخدام domcontentloaded لتجاوز ثقل الإعلانات
-        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
+        await page.goto(url, { waitUntil: 'networkidle', timeout: 45000 });
 
         const result = {
             title: await page.title().catch(() => "بدون عنوان"),

@@ -52,7 +52,7 @@ def crawl_media():
     # On ajoute asyncio.run() pour exécuter la fonction asynchrone
     asyncio.run(crawl_sections()) 
     typer.echo("[OK] Crawl des sections terminé.")
-    
+
 
 @app.command("discover-articles")
 def discover_articles():
@@ -152,12 +152,15 @@ def reset_queue(
 #    process_pending_parses(limit=limit)
 
 @app.command("distill")
-def distill_articles_cmd(limit: int = 100):
+def distill_cmd(
+    limit: int = typer.Option(100, help="عدد الصفحات المراد تقطيرها")
+):
     """
-    Phase de distillation : Transforme le HTML brut en données clean pour l'investigation.
+    Phase de distillation : Transforme le HTML brut en données clean.
     """
     typer.echo(f"[INFO] Lancement de la distillation (Limite: {limit})...")
-    distill_all_pages(limit=limit)
+    # استدعاء الدالة المستوردة من scraper.pipelines.distiller
+    asyncio.run(distill_all_pages(limit=limit))
 
 if __name__ == "__main__":
     app()

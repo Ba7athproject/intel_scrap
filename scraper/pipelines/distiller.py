@@ -127,7 +127,7 @@ def extract_from_nextjs(soup):
 
 async def distill_all_pages(limit: int = 50): 
     """Pipeline de distillation Ba7ath : Purification + Enrichissement OSINT."""
-    from api.routes.pipelines import emit_log
+    from scraper.pipelines.articles import safe_log
     session = SessionLocal()
     try:
         has_distilled_col = 'distilled' in inspect(ArticlePage).columns
@@ -139,10 +139,10 @@ async def distill_all_pages(limit: int = 50):
         
         # CORRECTION : Envoi du signal [STOP] pour débloquer l'interface React
         if not pages:
-            await emit_log("[STOP] Aucun article en attente de distillation.")
+            await safe_log("[STOP] Aucun article en attente de distillation.")
             return
 
-        await emit_log(f"[START] Distillation de {len(pages)} pages...")
+        await safe_log(f"[START] Distillation de {len(pages)} pages...")
         existing_urls = {u[0] for u in session.query(ArticleClean.url).all()}
         count_added = 0
         
@@ -183,19 +183,19 @@ async def distill_all_pages(limit: int = 50):
                 session.add(new_article)
                 existing_urls.add(page.url)
                 count_added += 1
-                await emit_log(f"✅ PURIFIÉ | {score} pts | {title[:40]}...")
+                await safe_log(f"✅ PURIFIÉ | {score} pts | {title[:40]}...")
             else:
-                await emit_log(f"❌ REJETÉ | Score {score} | {page.url.split('/')[-1][:30]}...")
+                await safe_log(f"❌ REJETÉ | Score {score} | {page.url.split('/')[-1][:30]}...")
 
             if count_added % 10 == 0: session.commit()
 
         session.commit()
-        await emit_log(f"[FIN] +{count_added} purifiés et localisés.")
+        await safe_log(f"[FIN] +{count_added} purifiés et localisés.")
         
     except Exception as e:
         session.rollback()
         logging.error(f"Erreur critique distill : {e}")
         # CORRECTION : Ajout du mot clé 'ERREUR CRITIQUE' écouté par Zustand
-        await emit_log(f"🚨 ERREUR CRITIQUE : {str(e)[:100]}")
+        await safe_log(f"🚨 ERREUR CRITIQUE : {str(e)[:100]}")
     finally:
         session.close()

@@ -13,7 +13,7 @@ from scraper.pipelines.articles import crawl_sections, discover_articles_from_se
 from scraper.pipelines.distiller import distill_all_pages
 
 # Importation des routes modulaires
-from api.routes import stats, pipelines
+from api.routes import stats, pipelines, dossiers
 
 # 1. Initialisation de l'application
 app = FastAPI(
@@ -122,6 +122,7 @@ async def run_pipeline_task(task_name: str, background_tasks: BackgroundTasks):
 # 5. Inclusion des routeurs modulaires (Stats & SSE)
 app.include_router(stats.router, prefix="/api")
 app.include_router(pipelines.router, prefix="/api")
+app.include_router(dossiers.router, prefix="/api")
 
 if __name__ == "__main__":
     import uvicorn

@@ -2,12 +2,17 @@
 default_wait_until = "load"
 concurrency = 2
 
+# ══════════════════════════════════════════════════════════
+#  MOSAÏQUE FM (Arabe - Généraliste & Régions)
+# ══════════════════════════════════════════════════════════
 [[sources]]
 id = "mosaiquefm"
 name = "Mosaique FM"
 base_url = "https://www.mosaiquefm.net"
 language = "ar"
 enabled = true
+# NB: Mosaïque utilise un parseur JSON (Next.js) spécifique dans le code Python,
+# les sélecteurs CSS ne sont donc pas nécessaires ici.
 
   [[sources.sections]]
   id = "actu_principale"
@@ -22,12 +27,6 @@ enabled = true
   enabled = true
 
   [[sources.sections]]
-  id = "national_p2"
-  name = "National Page 2"
-  path = "/ar/actualites/%D8%AA%D9%88%D9%86%D8%B3-%D9%88%D8%B7%D9%86%D9%8A%D8%A9/1/2"
-  enabled = true
-
-  [[sources.sections]]
   id = "economie"
   name = "Economie"
   path = "/ar/actualites/%D8%A3%D8%AE%D8%A8%D8%A7%D8%B1-%D9%85%D8%A7%D9%84-%D8%A3%D8%B9%D9%85%D8%A7%D9%84-%D8%A7%D9%82%D8%AA%D8%B5%D8%A7%D8%AF-%D8%AA%D9%88%D9%86%D8%B3/5"
@@ -37,4 +36,64 @@ enabled = true
   id = "regions"
   name = "Regions"
   path = "/ar/actualites/%D8%A3%D8%AE%D8%A8%D8%A7%D8%B1-%D8%AA%D9%88%D9%86%D8%B3-%D8%AC%D9%87%D8%A7%D8%AA/2"
+  enabled = true
+
+
+# ══════════════════════════════════════════════════════════
+#  BUSINESS NEWS (Français - Économie & Décideurs)
+# ══════════════════════════════════════════════════════════
+[[sources]]
+id = "businessnews"
+name = "Business News"
+base_url = "https://www.businessnews.com.tn"
+language = "fr"
+enabled = true
+link_selector = ".cmsmasters-post-title a, h2 a[href], h3 a[href]"
+title_selector = "h1.cmsmasters-post-title, h1.entry-title, h1"
+content_selector = "div.cmsmasters-post-content, .entry-content, .post-content"
+date_selector = "time.cmsmasters-post-date, time[datetime], .entry-date"
+
+  [[sources.sections]]
+  id = "a_la_une"
+  name = "À la Une"
+  path = "/a-la-une/"
+  enabled = true
+
+  [[sources.sections]]
+  id = "dernieres_news"
+  name = "Dernières News"
+  path = "/dernieres-news/"
+  enabled = true
+
+
+# ══════════════════════════════════════════════════════════
+#  NAWAAT (Français/Arabe - Investigation & Data)
+# ══════════════════════════════════════════════════════════
+[[sources]]
+id = "nawaat"
+name = "Nawaat"
+base_url = "https://nawaat.org"
+language = "fr"
+enabled = true
+link_selector = "h1 a[href], h2 a[href], article a[href]"
+title_selector = "h1.entry-title, h1"
+content_selector = ".entry-content, .post-content, article"
+date_selector = "time[datetime], .entry-date"
+
+  [[sources.sections]]
+  id = "investigation_nawaat"
+  name = "Investigation"
+  path = "/?type=investigations"
+  enabled = true
+
+  [[sources.sections]]
+  id = "politique_nawaat"
+  name = "Politique"
+  path = "/categories/articles/politics/"
+  enabled = true
+
+  [[sources.sections]]
+  id = "economie_nawaat"
+  name = "Économie"
+  path = "/categories/articles/economy/"
   enabled = true

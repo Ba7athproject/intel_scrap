@@ -48,10 +48,21 @@ def save_raw_page(
             session.flush() 
             return page
         except IntegrityError:
-            # CRITIQUE : Il faut rollback la transaction échouée avant de refaire un SELECT
             session.rollback()
-            stmt = select(RawPage).where(RawPage.url == url)
-            return session.execute(stmt).scalar_one_or_none()
+            # On met à jour l'existant avec le nouveau HTML et la nouvelle date
+            stmt = (
+                update(RawPage)
+                .where(RawPage.url == url)
+                .values(
+                    html=html,
+                    status=status,
+                    fetched_at=datetime.now(timezone.utc)
+                )
+            )
+            session.execute(stmt)
+            # Récupération pour retour
+            stmt_sel = select(RawPage).where(RawPage.url == url)
+            return session.execute(stmt_sel).scalar_one_or_none()
 
 # === ArticleRaw ===
 
