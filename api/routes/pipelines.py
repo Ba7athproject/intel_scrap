@@ -6,6 +6,7 @@ from sqlalchemy import desc
 
 from scraper.exporters.geojson import export_articles_to_geojson
 from scraper.storage.db import SessionLocal
+from scraper.storage.models import ArticleClean
 
 # --- IMPORTS DES MOTEURS BA7ATH ---
 from scraper.pipelines.articles import (

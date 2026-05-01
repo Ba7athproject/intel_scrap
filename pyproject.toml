@@ -5,26 +5,57 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "scrap-headless"
 version = "0.1.0"
-description = "Scraper headless pour médias tunisiens"
-requires-python = ">=3.10"
+description = "Scraper headless pour médias tunisiens avec moteur NER local"
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [
+    {name = "Moez Elbey", email = "moez@ba7ath.org"}
+]
+license = {text = "MIT"}
 
 dependencies = [
-  "typer>=0.12.0",
-  "requests>=2.31.0",
-  "selectolax>=0.3.17",
-  "lxml>=5.0.0",
-  "python-dotenv>=1.0.0",
-  "SQLAlchemy>=2.0.0",
-  "psycopg[binary]>=3.1.0",
+    # --- Scraping & API Base ---
+    "typer>=0.12.0",
+    "requests>=2.31.0",
+    "selectolax>=0.3.17",
+    "lxml>=5.0.0",
+    "python-dotenv>=1.0.0",
+    "SQLAlchemy>=2.0.0",
+    "psycopg[binary]>=3.1.0",
+    "fastapi>=0.136.0",
+    "uvicorn>=0.46.0",
+    "sse-starlette>=1.6.0",
+    "beautifulsoup4>=4.12.0",
+    "aiofiles>=25.1.0",
+    "python-multipart>=0.0.27",
+    "rich>=13.7.0,<15.0.0",  # Fix pour la compatibilité avec Instructor
+    "pydantic>=2.10.0",
+
+    # --- Intelligence Artificielle & NLP (Backend Ba7ath) ---
+    "spacy>=3.8.0",             # NER Français
+    "stanza>=1.11.0",           # NER Arabe (Ba7ath standard)
+    "ollama>=0.6.0",            # Extraction sémantique locale
+    "instructor>=1.15.0",       # Extraction structurée (Pydantic)
+    "openai>=1.50.0",           # Patch Instructor/Ollama
+    "sentence-transformers>=3.3.0", # Semantic Chunking (Vecteurs)
+    "scipy>=1.13.0",            # Calculs de similarité cosinus
+    
+    # --- Verrouillage RTX 4050 & Stabilité (Torch 2.6.0+cu124) ---
+    "sympy==1.13.1",            # Strictement requis par Torch 2.6.0
+    "numpy>=2.0.0",
 ]
 
 [project.optional-dependencies]
 dev = [
-  "ipython",
-  "pytest",
-  "black",
-  "ruff",
+    "ipython",
+    "pytest",
+    "black",
+    "ruff",
 ]
 
+[project.scripts]
+ba7ath = "scraper.cli:app"
+ba7ath-setup = "scraper.setup:setup_models"
+
 [tool.setuptools]
-packages = ["scraper", "config"]
+packages = ["scraper", "config", "api", "tools"]
