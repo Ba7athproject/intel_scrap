@@ -58,7 +58,7 @@ export const useBa7athStore = create((set, get) => ({
                 get().fetchStats();
 
                 // DÉCLENCHEUR DE LA CARTE : Signal intercepté par App.jsx
-                console.log("📢 Ba7ath Engine : Signal de rafraîchissement cartographique...");
+                console.log("📢 Ba7ath Pulse : Signal de rafraîchissement cartographique...");
                 window.dispatchEvent(new CustomEvent('ba7ath-map-refresh'));
             }, 1500);
         }

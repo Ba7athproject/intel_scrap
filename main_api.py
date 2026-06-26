@@ -17,8 +17,8 @@ from api.routes import stats, pipelines, dossiers
 
 # 1. Initialisation de l'application
 app = FastAPI(
-    title="Ba7ath OSINT API", 
-    description="Moteur de renseignement pour le suivi des avoirs mal acquis en Tunisie",
+    title="Ba7ath Pulse API", 
+    description="Moteur de renseignement pour le suivi des problématiques d'intérêt public en Tunisie",
     version="1.1.0"
 )
 

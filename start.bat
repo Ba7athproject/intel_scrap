@@ -9,7 +9,7 @@ title Ba7ath Project Starter
 cd /d "%~dp0"
 
 echo ==========================================
-echo    Demarrage de l'ecosysteme Ba7ath...
+echo    Demarrage de Ba7ath Pulse...
 echo ==========================================
 
 :: 1. Lancement de Obscura (Serveur de Stealth Scraping)

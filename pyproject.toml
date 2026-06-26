@@ -28,12 +28,12 @@ dependencies = [
     "beautifulsoup4>=4.12.0",
     "aiofiles>=25.1.0",
     "python-multipart>=0.0.27",
-    "rich>=13.7.0,<15.0.0",
+    "rich>=13.7.0,<14.4.0",     # Serré pour accommoder Instructor ET potentiellement ggshield
     "pydantic>=2.10.0",
+    "tomli>=2.0.0",
 
     # --- Intelligence Artificielle & NLP (Backend Ba7ath) ---
     "spacy>=3.8.0",
-    # Modèle Français Large (LG) intégré directement via URL
     "fr_core_news_lg @ https://github.com/explosion/spacy-models/releases/download/fr_core_news_lg-3.8.0/fr_core_news_lg-3.8.0-py3-none-any.whl",
     "stanza>=1.11.0",
     "ollama>=0.6.0",
@@ -42,18 +42,18 @@ dependencies = [
     "sentence-transformers>=3.3.0",
     "scipy>=1.13.0",
     
-    # --- Verrouillage RTX 4050 & Stabilité (Torch 2.6.0+cu124) ---
+    # --- Harmonisation des conflits (La "Zone de Paix") ---
+    "numpy>=2.1.0,<2.3.0",      # On descend pour satisfaire OpenCV et WhisperX
     "sympy==1.13.1",
-    "numpy>=2.0.0",
+    
+    # --- Le Trio CUDA (Verrouillage strict pour RTX 4050) ---
+    "torch==2.6.0",
+    "torchvision==0.21.0",      # On force la version compatible avec Torch 2.6.0
+    "torchaudio==2.6.0",        # Crucial pour tes outils audio
 ]
 
 [project.optional-dependencies]
-dev = [
-    "ipython",
-    "pytest",
-    "black",
-    "ruff",
-]
+dev = ["ipython", "pytest", "black", "ruff"]
 
 [project.scripts]
 ba7ath = "scraper.cli:app"

@@ -29,9 +29,9 @@ function App() {
     // --- FONCTION DE CHARGEMENT DE LA CARTE ---
     const fetchMapData = useCallback(async () => {
         try {
-            console.log("🔄 Ba7ath Engine : Requête de la nouvelle carte envoyée...");
+            console.log("🔄 Ba7ath Pulse : Requête de la nouvelle carte envoyée...");
             const res = await api.get(`/map-data?t=${Date.now()}`)
-            console.log(`✅ Ba7ath Engine : Données reçues du serveur -> ${res.data?.features?.length || 0} points`);
+            console.log(`✅ Ba7ath Pulse : Données reçues du serveur -> ${res.data?.features?.length || 0} points`);
             setGeoData(res.data)
         } catch (err) {
             console.error("❌ Erreur GeoJSON API:", err)
@@ -88,7 +88,7 @@ function App() {
                     <div className="flex items-center justify-between mb-1">
                         <div className="flex items-center gap-3">
                             <Activity className="text-emerald-500" size={22} />
-                            <h1 className="text-lg font-bold tracking-tighter uppercase">ba7ath Engine</h1>
+                            <h1 className="text-lg font-bold tracking-tighter uppercase">Ba7ath Pulse</h1>
                         </div>
 
                         <div className="flex items-center gap-2">

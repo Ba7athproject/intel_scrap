@@ -189,7 +189,7 @@ const DashboardMap = ({ data, config = {} }) => {
                         </div>
                     </div>
                 </div>
-                <div className="mt-auto pt-6 text-[9px] text-zinc-600 font-mono text-center uppercase tracking-tighter">Ba7ath Intelligence System // TN-OSINT-26</div>
+                <div className="mt-auto pt-6 text-[9px] text-zinc-600 font-mono text-center uppercase tracking-tighter">Ba7ath Pulse Intelligence System // TN-OSINT-26</div>
             </aside>
         </div>
     );

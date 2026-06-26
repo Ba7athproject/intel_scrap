@@ -1,6 +1,6 @@
-# Architecture du Projet Ba7ath
+# Architecture du Projet Ba7ath Pulse
 
-Ba7ath est un écosystème d'investigation OSINT (Open Source Intelligence) conçu pour le suivi de la récupération des avoirs et des biens mal acquis en Tunisie. Le projet combine un moteur de scraping asynchrone robuste et un dashboard de visualisation moderne.
+Ba7ath Pulse est un écosystème d'investigation OSINT (Open Source Intelligence) conçu pour la surveillance, l'analyse socio-économique et le suivi des problématiques d'intérêt public (corruption, environnement, économie) en Tunisie. Le projet combine un moteur de scraping asynchrone robuste et un dashboard de visualisation moderne.
 
 ## 📁 Structure du Projet
 
