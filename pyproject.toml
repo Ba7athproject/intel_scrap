@@ -47,7 +47,7 @@ dependencies = [
     "sympy==1.13.1",
     
     # --- Le Trio CUDA (Verrouillage strict pour RTX 4050) ---
-    "torch==2.6.0",
+    "torch==2.12.1",
     "torchvision==0.21.0",      # On force la version compatible avec Torch 2.6.0
     "torchaudio==2.6.0",        # Crucial pour tes outils audio
 ]
